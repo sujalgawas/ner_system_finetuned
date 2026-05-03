@@ -1,0 +1,3 @@
+fastapi[standard]
+spacy
+spacy-transformers
