@@ -2,6 +2,7 @@ import os
 import numpy as np
 import pandas as pd
 import kagglehub
+import re
 
 from datasets import Dataset
 from transformers import (
@@ -22,13 +23,36 @@ skill_set = set(skill_df["Skill Name"].str.lower())
 jobs_path = kagglehub.dataset_download("adityarajsrv/job-descriptions-2025-tech-and-non-tech-roles")
 sentence_df = pd.read_csv(os.path.join(jobs_path, "job_dataset.csv"))
 
-# ── Label setup ───────────────────────────────────────────────────────────────
+print("len before",len(skill_set))
+
+
+#cleaning data to get more skills
+for skill in sentence_df["Skills"]:
+    #spliting the skills into list
+    list_of_skills = re.split(";",skill)
+    
+    for skills in list_of_skills:
+        skill_set.add(skills.strip().lower())
+        
+print("len after adding more skills",len(skill_set))
+
+#commenting this out which we can use to test if we add more skills
+"""
+#testing if the skills are proper or not
+original_set = set(skill_df["Skill Name"].str.lower())
+
+for skill in skill_set:
+    if skill not in original_set:
+        print(skill)  
+"""
+
+# Label setup
 
 label_list = ["O", "SKILL"]
 label2id = {l: i for i, l in enumerate(label_list)}
 id2label = {i: l for l, i in label2id.items()}
 
-# ── Dataset generation ────────────────────────────────────────────────────────
+# Dataset generation
 
 def generate_data(skill_set: set, sentence_df: pd.DataFrame) -> list[dict]:
     """
@@ -55,7 +79,7 @@ def encode_labels(example):
 
 dataset = dataset.map(encode_labels)
 
-# ── Tokeniser & model ─────────────────────────────────────────────────────────
+# Tokeniser & model
 
 MODEL_NAME = "bert-base-cased"
 
@@ -68,7 +92,7 @@ model = AutoModelForTokenClassification.from_pretrained(
     label2id=label2id,
 )
 
-# ── Tokenise + align labels ───────────────────────────────────────────────────
+# Tokenise + align labels
 
 def tokenize_and_align_labels(examples):
     tokenized_inputs = tokenizer(
@@ -100,7 +124,7 @@ def tokenize_and_align_labels(examples):
 
 tokenized_dataset = dataset.map(tokenize_and_align_labels, batched=True)
 
-# ── Training ──────────────────────────────────────────────────────────────────
+# Training
 
 training_args = TrainingArguments(
     output_dir="./results",
@@ -122,7 +146,7 @@ trainer = Trainer(
 
 trainer.train()
 
-# ── Save model ────────────────────────────────────────────────────────────────
+# Save model
 
 def save_model(model, tokenizer, save_dir: str = "./saved_model") -> None:
     """
@@ -139,7 +163,7 @@ def save_model(model, tokenizer, save_dir: str = "./saved_model") -> None:
 
 save_model(model, tokenizer)
 
-# ── Inference ─────────────────────────────────────────────────────────────────
+# Inference
 
 ner_pipeline = pipeline(
     "ner",
